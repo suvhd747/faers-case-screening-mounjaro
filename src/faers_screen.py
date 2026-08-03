@@ -407,9 +407,9 @@ def extract(rec):
 
     # A report often carries several MOUNJARO entries — dose titration steps, or
     # separate exposure periods either side of a stop. Collapsing them to one
-    # entry loses exactly what a causality narrative needs: report 26133183
-    # documents 2025-02-13..2025-08-06 then a restart on 2025-11-18, which IS
-    # the rechallenge. Summarise them instead of dropping them.
+    # entry loses exactly what a causality narrative needs: a report coding a
+    # treatment period, a gap, then a restart is documenting the rechallenge in
+    # its drug array. Summarise the entries instead of dropping them.
     doses, periods = [], []
     for d in mj_entries:
         dt = (d.get("drugdosagetext") or "").strip()
