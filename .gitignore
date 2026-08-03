@@ -1,0 +1,54 @@
+# ---- FAERS / case-level data (never commit) ----
+data/raw/
+data/processed/
+output/
+*.csv
+*.tsv
+*.txt
+*.xlsx
+*.xls
+*.parquet
+*.zip
+*.gz
+# Keep documentation/readme placeholders that happen to be .txt/.md
+!**/README.md
+!requirements.txt
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ---- Environment / secrets ----
+.env
+.env.*
+*.local
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
