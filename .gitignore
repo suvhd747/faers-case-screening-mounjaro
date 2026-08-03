@@ -2,6 +2,13 @@
 data/raw/
 data/processed/
 output/
+# Belt and braces: case-level JSON must never be committed, wherever it lands.
+# A stray --dump redirect or a half-finished pull outside output/ is still PII.
+# This repo has no JSON config, so the blanket rule costs nothing; if you ever
+# need to track one, `git add -f <file>`.
+raw/
+**/raw/
+*.json
 *.csv
 *.tsv
 *.txt
