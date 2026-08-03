@@ -195,38 +195,42 @@ The method shows clinical company, not MedDRA parentage — a sibling term under
 the same syndrome also ranks 1st. It supports a human decision; it does not
 replace one.
 
-## Open questions — need a decision before publication
+## Decided: granularity variants — 8 accepted, 1 rejected
 
-### 1. Granularity variants — up to 256 cases
+**Decision (2026-08-03).** MedDRA is unavailable, so each variant was tested
+empirically by [`src/variant_evidence.py`](../src/variant_evidence.py) and
+decided on that evidence plus the clinical relationship.
 
-15 proposed mappings sit in `PROPOSED_VARIANTS`, **off by default**, enabled with
-`--variants`. FAERS reports MedDRA preferred terms; the label names clinical
-concepts, so a PT can express a labeled concept without matching it as a string.
-Confirming these needs the MedDRA hierarchy (licensed, not in this repo).
+**Accepted into `LABELED`**, carrying the section and tier of the concept they
+express:
 
-Strongest candidates:
-
-| PT | Cases | Labeled concept | Basis |
+| PT | Cases | Expresses | Basis |
 |---|---|---|---|
-| Impaired gastric emptying | 288 | delayed gastric emptying | **Weakened** by the 2026-08-03 decision — the 5.6 gastroparesis route is gone. Only 12.2's "MOUNJARO delays gastric emptying" remains: MOUNJARO-specific and human, but a pharmacodynamic property in Clinical Pharmacology, not a section 6 reaction. |
-| Dehydration | 189 | AKI due to volume depletion | 5.5 names dehydration as the mechanism, not as a reaction |
-| Blood glucose decreased | 129 | hypoglycemia | Table 2 measures hypoglycemia as "Blood glucose <54 mg/dL" |
-| Abdominal pain upper | 112 | abdominal pain | Narrower PT under a Table 1 term |
-| Gastrointestinal hypomotility | 115 | delayed gastric emptying | Same question as Impaired gastric emptying |
-| Small intestinal obstruction | 88 | intestinal obstruction | Narrower PT under a 6.2 term |
+| Blood glucose decreased | 129 | hypoglycaemia (6.1) | Table 2's own operational measure of the labeled reaction is "Blood glucose <54 mg/dL". Rank 1, cos 0.852 vs 0.544 next — widest margin in the set. |
+| Abdominal pain upper | 112 | abdominal pain (6.1) | Narrower PT. Rank 1, cos 0.937, though the GI cluster baselines high. |
+| Small intestinal obstruction | 88 | intestinal obstruction (6.2) | Narrower PT. Rank 1, cos 0.823 over 123 cases. |
+| Large intestinal obstruction | 15 | intestinal obstruction (6.2) | Narrower PT. Rank 1 but cos 0.703 is inside the baseline band — accepted on the clinical relationship. |
+| Abdominal pain lower | 8 | abdominal pain (6.1) | Narrower PT. Too sparse to test; accepted clinically. |
+| Renal impairment | 79 | renal failure (6.2) | **Retargeted** from acute kidney injury: evidence put renal failure first (0.820) and AKI second (0.812). Both labeled, so the outcome is unchanged. |
+| Subileus | 0 | ileus (6.2) | Narrower PT. No cases under the current filter. |
+| Renal failure acute | 0 | renal failure (6.2) | Synonym. No cases under the current filter. |
 
-`Weight decreased` (77 cases) is listed as a proposed variant with a
-recommendation **against** treating it as labeled — weight loss is an efficacy
-endpoint for Mounjaro in T2DM, and section 6 does not list it as an adverse
-reaction.
+**Rejected**: `Pancreatitis chronic` (3 cases). The label addresses *acute*
+pancreatitis in 5.2, and 6.2's haemorrhagic and necrotising forms. Chronic
+pancreatitis is a distinct entity rather than a narrower expression of the
+labeled one, so it does not inherit the labeling. Recorded in
+`REJECTED_VARIANTS`.
 
-### 3. Blood glucose decreased and the J2 case type
-
-If accepted as labeled hypoglycemia, keep it in `HYPO_TERMS` regardless. The J2
-case type turns on the *absence of a secretagogue*, not on the term being
-unlabeled — 5.3 attributes hypoglycemia risk specifically to concomitant insulin
-secretagogue or insulin use, which is exactly what makes hypoglycemia without
+`Blood glucose decreased` stays in `HYPO_TERMS` regardless of its labeling.
+The J2 case type turns on the *absence of a secretagogue*, not on the term being
+unlabeled — 5.3 attributes hypoglycaemia risk specifically to concomitant
+insulin secretagogue or insulin use, which is what makes hypoglycaemia without
 one worth screening.
+
+`PROPOSED_VARIANTS` and `OPEN_QUESTIONS` are now empty. That is a statement, not
+an omission: every expectedness question raised against the 04/2026 label has
+been decided, and each decision sits in `DECIDED` with its reasoning. Both lists
+should refill at the next label revision.
 
 ## Effect on the ALL-LABELED count
 

@@ -119,8 +119,17 @@ rec2 = {"safetyreportid": "2", "occurcountry": "US",
                               "drugcharacterization": "1"}]}}
 check("ADMIN-ONLY" in fs.extract(rec2)["flags"], fs.extract(rec2)["flags"])
 
-# open questions must stay visible until someone resolves them
-check(len(lt.OPEN_QUESTIONS) > 0, "OPEN_QUESTIONS emptied without a decision record")
+# An expectedness question may only leave OPEN_QUESTIONS by being decided, and
+# every variant must end up somewhere. Nothing is allowed to just disappear.
+for term in ("blood glucose decreased", "abdominal pain upper", "abdominal pain lower",
+             "small intestinal obstruction", "large intestinal obstruction", "subileus",
+             "renal impairment", "renal failure acute"):
+    check(term in lt.LABELED, "accepted variant %s is not in LABELED" % term)
+check("pancreatitis chronic" in lt.REJECTED_VARIANTS,
+      "pancreatitis chronic was rejected and must stay on the record")
+check(not lt.PROPOSED_VARIANTS or lt.OPEN_QUESTIONS,
+      "variants are still proposed but no open question tracks them")
+check(len(lt.DECIDED) >= 3, "decision record lost entries")
 
 print("labeled terms: %d   proposed variants: %d   administrative PTs: %d   open questions: %d"
       % (len(lt.LABELED), len(lt.PROPOSED_VARIANTS), len(lt.ADMINISTRATIVE_PT),

@@ -127,6 +127,50 @@ LABELED = {
     # --- neurologic / sensory (6.1) -----------------------------------------
     "dysgeusia": ("6.1", "TRIAL", "dysgeusia was reported by 0.1%"),
     "dysaesthesia": ("6.1", "TRIAL", "dysesthesia was reported by 0.4%, 0.4%, and 0.4%"),
+
+    # --- granularity variants, accepted 2026-08-03 --------------------------
+    # FAERS reports MedDRA preferred terms; the label names clinical concepts,
+    # so a PT can express a labeled concept without matching it as a string.
+    # These carry the section and tier of the concept they express. Rank is from
+    # src/variant_evidence.py, which compares co-reported reaction profiles
+    # against every candidate target — read the rank, not the cosine, since
+    # unrelated GI terms baseline at 0.60-0.84 on this data.
+    "blood glucose decreased": (
+        "6.1", "TRIAL",
+        "Table 2: Hypoglycemia Adverse Reactions ... Blood glucose <54 mg/dL "
+        "[variant of hypoglycaemia: the label's own operational measure of the "
+        "labeled reaction is a glucose value. Evidence rank 1, cos 0.852 vs 0.544 "
+        "next — the widest margin in the set]"),
+    "abdominal pain upper": (
+        "6.1", "TRIAL",
+        "Abdominal Pain 4 6 5 5 (Table 1) [narrower PT under the labeled term; "
+        "evidence rank 1, cos 0.937, though the GI cluster baselines high]"),
+    "abdominal pain lower": (
+        "6.1", "TRIAL",
+        "Abdominal Pain 4 6 5 5 (Table 1) [narrower PT under the labeled term; "
+        "only 8 cases, so accepted on the clinical relationship, not on evidence]"),
+    "small intestinal obstruction": (
+        "6.2", "POSTMARKETING",
+        "Gastrointestinal: ... intestinal obstruction [narrower PT under the labeled "
+        "term; evidence rank 1, cos 0.823 over 123 cases]"),
+    "large intestinal obstruction": (
+        "6.2", "POSTMARKETING",
+        "Gastrointestinal: ... intestinal obstruction [narrower PT; evidence rank 1 but "
+        "only 15 cases and cos 0.703 sits inside the baseline band — accepted on the "
+        "clinical relationship]"),
+    "subileus": (
+        "6.2", "POSTMARKETING",
+        "Gastrointestinal: ... ileus [narrower PT under the labeled term; 0 cases under "
+        "the current base filter, so accepting it changes nothing today]"),
+    "renal impairment": (
+        "6.2", "POSTMARKETING",
+        "Renal: acute renal failure [expresses renal failure rather than acute kidney "
+        "injury: retargeted on evidence, which put renal failure first (cos 0.820) and "
+        "AKI second (0.812). Both labeled, so the outcome is unchanged either way]"),
+    "renal failure acute": (
+        "6.2", "POSTMARKETING",
+        "Renal: acute renal failure [synonym of the labeled term; 0 cases under the "
+        "current base filter]"),
 }
 
 
@@ -233,52 +277,13 @@ ADMINISTRATIVE_PT = {
 #
 # Counts are cases in the 2026-08 pull that hinge on each row.
 # ---------------------------------------------------------------------------
+# All proposed variants were resolved on 2026-08-03 — eight accepted into
+# LABELED, one rejected. The mechanism is retained for future label revisions:
+# add a PT here with its target concept, run src/variant_evidence.py, review,
+# then move it into LABELED or REJECTED_VARIANTS. Nothing should sit here
+# indefinitely — an unresolved variant means expectedness is undecided.
 PROPOSED_VARIANTS = {
-    # PT                              (labeled concept, section, rationale, cases)
-    #
-    # Evidence column comes from src/variant_evidence.py, which compares the
-    # co-reported reaction profile of each PT against every candidate target
-    # (cosine similarity, ranked). Read the RANK, not the raw score: unrelated
-    # GI terms score 0.60-0.84 on this data, so an absolute number inside that
-    # band says nothing. Rank 1 supports a mapping; it cannot prove MedDRA
-    # parentage, because a sibling term under the same syndrome also ranks 1st.
-    "blood glucose decreased": (
-        "hypoglycaemia", "5.3, 6.1",
-        "Table 2 is titled 'Hypoglycemia Adverse Reactions' and its operational measure "
-        "IS 'Blood glucose <54 mg/dL' — the label defines the labeled reaction as a "
-        "glucose value. EVIDENCE: rank 1 of 7, cos 0.852, next best 0.544. The widest "
-        "margin in the set and outside the crowded GI cluster. STRONGEST CANDIDATE.", 129),
-    "abdominal pain upper": (
-        "abdominal pain", "6.1 Table 1",
-        "Narrower PT under the labeled term. EVIDENCE: rank 1, cos 0.937 — but abdominal "
-        "pain vs ileus baselines at 0.836, so the margin is thin. Supportive, not "
-        "decisive; the clinical relationship is the real argument.", 112),
-    "small intestinal obstruction": (
-        "intestinal obstruction", "6.2",
-        "Narrower PT under the labeled term. EVIDENCE: rank 1, cos 0.823, 123 cases.", 88),
-    "large intestinal obstruction": (
-        "intestinal obstruction", "6.2",
-        "Narrower PT. EVIDENCE: rank 1 but only 15 cases and cos 0.703 sits inside the "
-        "baseline band. Accept on clinical grounds, not on this evidence.", None),
-    "abdominal pain lower": (
-        "abdominal pain", "6.1 Table 1",
-        "Narrower PT. EVIDENCE: untestable, 8 cases. Decide clinically.", None),
-    "renal impairment": (
-        "renal failure", "6.2",
-        "RETARGETED. Originally proposed against acute kidney injury; the evidence puts "
-        "renal failure first (cos 0.820) and AKI second (0.812). Both are labeled, so the "
-        "labeling outcome is the same either way, but the stated mapping should be the "
-        "one the data supports.", None),
-    # Zero-impact decisions: these PTs return no cases under the base filter, so
-    # accepting or rejecting them changes nothing in this dataset. Do not spend
-    # review time on them unless the base filter changes.
-    "subileus": ("ileus", "6.2", "Narrower PT. EVIDENCE: 0 cases — no impact.", 0),
-    "renal failure acute": (
-        "renal failure", "6.2", "Synonym. EVIDENCE: 0 cases — no impact.", 0),
-    "pancreatitis chronic": (
-        "pancreatitis", "5.2",
-        "Label addresses ACUTE pancreatitis; chronic is a different entity. EVIDENCE: "
-        "3 cases, untestable. Recommend REJECT on clinical grounds.", 3),
+    # PT: (labeled concept, section, rationale, cases)
 }
 
 
@@ -310,6 +315,12 @@ REJECTED_VARIANTS = {
         "2026-08-03", "efficacy outcome",
         "Weight loss is an efficacy endpoint for MOUNJARO in T2DM; section 6 does not "
         "list it as an adverse reaction. 77 cases."),
+    "pancreatitis chronic": (
+        "2026-08-03", "different clinical entity",
+        "The label addresses ACUTE pancreatitis (5.2, and 6.2's hemorrhagic and "
+        "necrotizing forms). Chronic pancreatitis is a distinct entity, not a narrower "
+        "expression of the labeled one, so it does not inherit the labeling. Only 3 "
+        "cases, and the evidence run could not test it at that volume."),
 }
 
 
@@ -330,6 +341,16 @@ DECIDED = [
      "diabetic retinopathy out of LABELED into CLASS_OR_MECHANISM_ONLY. Neighbouring "
      "gallbladder terms that 5.8 does attribute to MOUNJARO-treated patients "
      "(cholelithiasis, biliary colic, cholecystectomy) stay labeled."),
+    ("granularity variants resolved: 8 accepted, 1 rejected", "2026-08-03",
+     "MedDRA is unavailable, so each variant was tested empirically by "
+     "src/variant_evidence.py — comparing co-reported reaction profiles against every "
+     "candidate target — and decided on that plus the clinical relationship. Accepted "
+     "into LABELED: blood glucose decreased, abdominal pain upper and lower, small and "
+     "large intestinal obstruction, subileus, renal impairment (retargeted to renal "
+     "failure on the evidence), renal failure acute. Rejected: pancreatitis chronic, a "
+     "distinct entity from the acute pancreatitis the label addresses. Note blood "
+     "glucose decreased stays in HYPO_TERMS regardless — the J2 case type turns on the "
+     "absence of a secretagogue, not on labeling."),
     ("mechanism statements do not list a reaction", "2026-08-03",
      "A statement describing how a reaction arises — 5.5's dehydration pathway to acute "
      "kidney injury, 12.2's 'MOUNJARO delays gastric emptying' — explains a listed "
@@ -338,19 +359,10 @@ DECIDED = [
      "See REJECTED_VARIANTS."),
 ]
 
-OPEN_QUESTIONS = [
-    ("accept the 6 testable granularity variants?",
-     "blood glucose decreased (129 cases), abdominal pain upper (112), small intestinal "
-     "obstruction (88), large intestinal obstruction, abdominal pain lower, renal "
-     "impairment. All rank 1 against their target except renal impairment, which is "
-     "retargeted to renal failure. Enable with --variants to see the effect; move "
-     "accepted rows into LABELED to make it permanent. Note blood glucose decreased stays "
-     "in HYPO_TERMS either way — J2 is about the absence of a secretagogue, not about "
-     "labeling."),
-    ("reject pancreatitis chronic?",
-     "3 cases. The label addresses ACUTE pancreatitis; chronic pancreatitis is a "
-     "different entity. Recommend reject."),
-]
+# Empty by design as of 2026-08-03: every expectedness question raised against
+# the 04/2026 label has been decided, and each decision is recorded in DECIDED
+# with its reasoning. Expect this list to refill at the next label revision.
+OPEN_QUESTIONS = []
 
 
 def labeled_pt(include_variants=False):
