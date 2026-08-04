@@ -73,6 +73,13 @@ per term.
    `selection_caveat`. Writes `output/selected_cases.csv` — one row per slot with every screening
    column plus the slot, completeness, and caveat.
 
+Scoring encodes what usually makes a good narrative case; it cannot weigh a reviewer's clinical
+judgement. Any slot can therefore be **pinned** to a specific case in `PINNED`, or with
+`--pin slot=id`. Pins are honoured regardless of rank, reserved before any slot is filled, and
+validated against the screened set — an unknown id or slot exits non-zero rather than falling back
+to an automatic pick that would look deliberate. Each pin records a reason, and the output marks
+`selection_mode` as `auto` or `pinned`. Use `--no-pins` to see what the scoring alone would choose.
+
 ## Usage
 
 Standard library only — no `pip install` required. Python 3.8+.
@@ -91,6 +98,8 @@ python src/faers_screen.py --variants        # treat proposed granularity varian
 # Stage 2 — select
 python src/select_cases.py                   # one case per slot -> output/selected_cases.csv
 python src/select_cases.py --depth 5         # show alternates per slot
+python src/select_cases.py --pin j2=23719990 # force a slot to a case (repeatable)
+python src/select_cases.py --no-pins         # ignore PINNED, select automatically
 
 # Supporting
 python src/variant_evidence.py               # empirical support for proposed variants

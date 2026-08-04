@@ -17,10 +17,16 @@ hundreds. Filling a plentiful slot first can strand a scarce one.
 Within a slot, candidates are ranked by narrative usability — a case is only
 worth writing up if the coded record actually supports a paragraph.
 
+Slots may be pinned to a specific case where a reviewer's judgement beats the
+scoring — see PINNED. Pins are honoured regardless of rank, validated against
+the screened set, and recorded in the output with their reason.
+
 Usage
-    python src/select_cases.py            # recommended case per slot
-    python src/select_cases.py --depth 5  # show 5 alternates per slot
-    python src/select_cases.py --out X    # write the picks somewhere else
+    python src/select_cases.py                  # recommended case per slot
+    python src/select_cases.py --depth 5        # show 5 alternates per slot
+    python src/select_cases.py --pin j2=1234567 # force one slot (repeatable)
+    python src/select_cases.py --no-pins        # ignore PINNED, select automatically
+    python src/select_cases.py --out X          # write the picks somewhere else
 
 Writes output/selected_cases.csv: one row per slot, carrying every column from
 candidates.csv plus the slot name, the rank shown, and the completeness score,
@@ -182,6 +188,32 @@ def _expected_score(r):
     return s + completeness(r) + (5 if hcp_reported(r) else 0)
 
 
+# ---------------------------------------------------------------------------
+# Manual overrides.
+#
+# Scoring encodes what usually makes a good narrative case; it cannot weigh a
+# reviewer's clinical judgement. A slot pinned here is used regardless of rank,
+# and pinned ids are reserved before any slot is filled so an earlier slot
+# cannot take one. Record the reason — a pin without a rationale is
+# indistinguishable from a mistake six months later.
+#
+# Override ad hoc with --pin slot=id; clear all pins with --no-pins.
+# ---------------------------------------------------------------------------
+PINNED = {
+    "j2": ("23719990",
+           "Physician-reported, and metformin is the only concomitant. Metformin is "
+           "not a secretagogue, so 'no secretagogue' is positive evidence here rather "
+           "than the silence every severe-hypoglycaemia candidate rests on. Trades a "
+           "severe PT (Hypoglycaemic unconsciousness) for an evidentiary base that "
+           "survives challenge, and adds a positive dechallenge."),
+    "expected": ("24417229",
+                 "Angioedema and anaphylactic reaction, labeled via 5.4 and 6.2, with a "
+                 "16-day onset proxy — tight enough for temporal association to be "
+                 "arguable, unlike the 569 days on the auto-pick. Also keeps the package "
+                 "from carrying two pancreatitis narratives, since the challenge slot is "
+                 "already pancreatitis."),
+}
+
 SLOTS = [
     ("j2", "J2 judgment call - hypoglycaemia, no secretagogue",
      _j2_eligible, _j2_score),
@@ -231,20 +263,72 @@ def show(r, indent="    "):
 
 
 def main():
+    slot_names = [k for k, _l, _e, _s in SLOTS]
     ap = argparse.ArgumentParser()
     ap.add_argument("--depth", type=int, default=1, help="alternates to show per slot")
     ap.add_argument("--out", default=OUT, help="where to write the selected cases CSV")
+    ap.add_argument("--pin", action="append", default=[], metavar="SLOT=ID",
+                    help="force a slot to a case id (repeatable); overrides PINNED")
+    ap.add_argument("--no-pins", action="store_true",
+                    help="ignore PINNED and select everything automatically")
     args = ap.parse_args()
+
+    pins = {} if args.no_pins else {k: v for k, v in PINNED.items()}
+    for spec in args.pin:
+        if "=" not in spec:
+            print("--pin expects SLOT=ID, got %r" % spec)
+            return 1
+        slot, rid = spec.split("=", 1)
+        if slot not in slot_names:
+            print("unknown slot %r — expected one of %s" % (slot, ", ".join(slot_names)))
+            return 1
+        pins[slot] = (rid.strip(), "pinned on the command line")
 
     if not os.path.exists(CSV):
         print("No %s — run src/faers_screen.py first." % CSV)
         return 1
     rows = list(csv.DictReader(open(CSV)))
+    by_id = {r["safetyreportid"]: r for r in rows}
     print("%d screened cases\n" % len(rows))
+
+    # Validate pins up front, so a typo fails loudly instead of silently
+    # falling back to an automatic pick that looks deliberate.
+    for slot, (rid, _why) in sorted(pins.items()):
+        if rid not in by_id:
+            print("PIN ERROR: %s=%s is not in candidates.csv." % (slot, rid))
+            print("           Re-run the screen, or check the id.")
+            return 1
+    if len({rid for rid, _ in pins.values()}) != len(pins):
+        print("PIN ERROR: the same case is pinned to more than one slot.")
+        return 1
+
+    # Reserve pinned cases before any slot is filled, so an earlier slot in the
+    # scarcest-first order cannot consume one.
+    reserved = {rid for rid, _ in pins.values()}
 
     used, picks = set(), []
     for key, label, eligible, score in SLOTS:
-        pool = [r for r in rows if eligible(r) and r["safetyreportid"] not in used]
+        if key in pins:
+            rid, why = pins[key]
+            pick = by_id[rid]
+            used.add(rid)
+            picks.append((key, pick, "pinned", why))
+            print("=" * 78)
+            print("%-12s %s" % (key.upper(), label))
+            print("             PINNED — manual override, not selected by rank")
+            print("=" * 78)
+            if not eligible(pick):
+                print("  WARNING: this case does not meet the slot's eligibility rule.")
+                print("           Honouring the pin, but the slot's premise may not hold.")
+            if not writable(pick):
+                print("  WARNING: below %d%% narrative completeness." % MIN_COMPLETENESS_PCT)
+            print("  %s" % why)
+            print()
+            show(pick)
+            print()
+            continue
+        pool = [r for r in rows if eligible(r) and r["safetyreportid"] not in used
+                and r["safetyreportid"] not in reserved]
         total = sum(1 for r in rows if eligible(r))
         rich = [r for r in pool if writable(r)]
         note = ""
@@ -265,7 +349,7 @@ def main():
         pool.sort(key=score, reverse=True)
         pick = pool[0]
         used.add(pick["safetyreportid"])
-        picks.append((key, pick))
+        picks.append((key, pick, "auto", ""))
         print("  RECOMMENDED")
         show(pick)
         for alt in pool[1:args.depth]:
@@ -276,17 +360,19 @@ def main():
     print("=" * 78)
     print("PACKAGE")
     print("=" * 78)
-    for key, r in picks:
-        print("  %-12s %-12s %s" % (key, r["safetyreportid"], r["reactions"][:52]))
+    for key, r, mode, _why in picks:
+        print("  %-12s %-12s %-8s %s"
+              % (key, r["safetyreportid"], "(pinned)" if mode == "pinned" else "",
+                 r["reactions"][:44]))
 
     if picks:
         label = {k: lbl for k, lbl, _e, _s in SLOTS}
-        cols = ["slot", "slot_description", "narrative_completeness_pct",
-                "selection_caveat"] + list(rows[0].keys())
+        cols = ["slot", "slot_description", "selection_mode", "selection_reason",
+                "narrative_completeness_pct", "selection_caveat"] + list(rows[0].keys())
         with open(args.out, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=cols)
             w.writeheader()
-            for key, r in picks:
+            for key, r, mode, why in picks:
                 caveat = ""
                 if "J2-CANDIDATE" in flags(r) and not int(r["n_concomitant"] or 0):
                     caveat = ("No concomitants reported: 'no secretagogue' is absence of "
@@ -298,6 +384,8 @@ def main():
                 row.update({
                     "slot": key,
                     "slot_description": label[key],
+                    "selection_mode": mode,
+                    "selection_reason": why,
                     "narrative_completeness_pct": 100 * completeness(r) // MAX_COMPLETENESS,
                     "selection_caveat": caveat,
                 })
